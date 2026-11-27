@@ -1,0 +1,12 @@
+
+# Compiled Java files
+*.class
+
+# Build output
+out/
+
+# VS Code settings
+.vscode/
+
+# Temporary files
+tempCodeRunnerFile.*
