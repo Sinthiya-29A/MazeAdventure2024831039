@@ -3,6 +3,7 @@ package game;
 
 import entities.Player;
 import entities.Enemy;
+import items.Food;
 
 import javax.swing.JPanel;
 import javax.swing.AbstractAction;
@@ -10,6 +11,7 @@ import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
@@ -21,6 +23,9 @@ public class GamePanel extends JPanel {
     private Player player;
     private Enemy enemy;
 
+    private Food[][] foods;
+    private int remainingFood;
+
     private Timer enemyTimer;
     private Random random = new Random();
 
@@ -29,12 +34,20 @@ public class GamePanel extends JPanel {
 
     private static final int CELL_SIZE = 20;
 
-    private static final Color WALL_COLOR = new Color(45, 45, 55);
-    private static final Color PATH_COLOR = Color.WHITE;
-    private static final Color START_COLOR = new Color(50, 190, 90);
-    private static final Color EXIT_COLOR = new Color(230, 65, 65);
-    private static final Color PLAYER_COLOR = new Color(40, 110, 240);
-    private static final Color ENEMY_COLOR = Color.RED;
+    private static final Color WALL_COLOR =
+            new Color(20, 35, 130);
+
+    private static final Color PATH_COLOR =
+            Color.BLACK;
+
+    private static final Color PLAYER_COLOR =
+            Color.YELLOW;
+
+    private static final Color ENEMY_COLOR =
+            new Color(230, 40, 70);
+
+    private static final Color FOOD_COLOR =
+            new Color(255, 220, 160);
 
     public GamePanel() {
 
@@ -54,12 +67,41 @@ public class GamePanel extends JPanel {
         maze = new Maze(19, 19);
         maze.generateMaze();
 
-        player = new Player("Player", 100, 1, 1);
+        player = new Player("Pacman", 100, 1, 1);
 
         enemy = new Enemy(
-                "Monster", 50, 20,
+                "Ghost", 50, 20,
                 maze.getCols() - 2, 1
         );
+
+        foods = new Food[maze.getRows()][maze.getCols()];
+        remainingFood = 0;
+
+        int[][] grid = maze.getMaze();
+
+        for (int row = 0; row < maze.getRows(); row++) {
+
+            for (int col = 0; col < maze.getCols(); col++) {
+
+                boolean isStart = row == 1 && col == 1;
+
+                boolean isExit =
+                        row == maze.getRows() - 2
+                        && col == maze.getCols() - 2;
+
+                boolean isEnemyStart =
+                        row == 1 && col == maze.getCols() - 2;
+
+                if (grid[row][col] == Maze.PATH
+                        && !isStart
+                        && !isExit
+                        && !isEnemyStart) {
+
+                    foods[row][col] = new Food(col, row);
+                    remainingFood++;
+                }
+            }
+        }
 
         gameWon = false;
         gameOver = false;
@@ -118,14 +160,16 @@ public class GamePanel extends JPanel {
                 && grid[newY][newX] == Maze.PATH) {
 
             player.move(newX, newY);
-            player.addScore(10);
+
+            collectFood();
 
             checkCollision();
 
-            if (!gameOver
-                    && newX == maze.getCols() - 2
-                    && newY == maze.getRows() - 2) {
+            boolean reachedExit =
+                    newX == maze.getCols() - 2
+                    && newY == maze.getRows() - 2;
 
+            if (!gameOver && reachedExit && remainingFood == 0) {
                 gameWon = true;
                 enemyTimer.stop();
             }
@@ -134,43 +178,82 @@ public class GamePanel extends JPanel {
         }
     }
 
-    private void moveEnemy() {
+    private void collectFood() {
 
-        if (gameWon || gameOver) {
-            return;
+        int x = player.getX();
+        int y = player.getY();
+
+        Food food = foods[y][x];
+
+        if (food != null && !food.isCollected()) {
+
+            food.collect();
+
+            player.addScore(10);
+
+            remainingFood--;
         }
+    }
 
-        int[][] directions = {
-            {0, -1}, {0, 1}, {-1, 0}, {1, 0}
-        };
+    
+private void moveEnemy() {
 
-        ArrayList<int[]> possibleMoves = new ArrayList<>();
+    if (gameWon || gameOver) {
+        return;
+    }
 
-        for (int[] direction : directions) {
+    int[][] directions = {
+        {0, -1}, {0, 1}, {-1, 0}, {1, 0}
+    };
 
-            int x = enemy.getX() + direction[0];
-            int y = enemy.getY() + direction[1];
+    ArrayList<int[]> possibleMoves = new ArrayList<>();
 
-            if (x >= 0 && x < maze.getCols()
-                    && y >= 0 && y < maze.getRows()
-                    && maze.getMaze()[y][x] == Maze.PATH) {
+    for (int[] direction : directions) {
 
-                possibleMoves.add(new int[]{x, y});
+        int x = enemy.getX() + direction[0];
+        int y = enemy.getY() + direction[1];
+
+        if (x >= 0 && x < maze.getCols()
+                && y >= 0 && y < maze.getRows()
+                && maze.getMaze()[y][x] == Maze.PATH) {
+
+            possibleMoves.add(new int[]{x, y});
+        }
+    }
+
+    if (!possibleMoves.isEmpty()) {
+
+        int[] bestMove = possibleMoves.get(0);
+
+        int bestDistance = Integer.MAX_VALUE;
+
+        for (int[] move : possibleMoves) {
+
+            int distance =
+                    Math.abs(move[0] - player.getX())
+                    + Math.abs(move[1] - player.getY());
+
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestMove = move;
             }
         }
 
-        if (!possibleMoves.isEmpty()) {
+        // Occasionally choose a random move
+        if (random.nextInt(5) == 0) {
 
-            int[] next = possibleMoves.get(
+            bestMove = possibleMoves.get(
                     random.nextInt(possibleMoves.size())
             );
-
-            enemy.move(next[0], next[1]);
-
-            checkCollision();
-            repaint();
         }
+
+        enemy.move(bestMove[0], bestMove[1]);
+
+        checkCollision();
+        repaint();
     }
+}
+
 
     private void checkCollision() {
 
@@ -215,11 +298,17 @@ public class GamePanel extends JPanel {
         int startX = (getWidth() - cols * CELL_SIZE) / 2;
         int startY = (getHeight() - rows * CELL_SIZE) / 2 + 20;
 
-        g.setColor(Color.WHITE);
-        g.drawString("MAZE ADVENTURE", 235, 20);
-        g.drawString("Score: " + player.getScore(), 20, 20);
-        g.drawString("Health: " + player.getHealth(), 480, 20);
+        g.setFont(new Font("Arial", Font.BOLD, 14));
+        g.setColor(Color.YELLOW);
 
+        g.drawString("PAC-MAN ADVENTURE", 210, 20);
+
+        g.setColor(Color.WHITE);
+        g.drawString("Score: " + player.getScore(), 20, 20);
+        g.drawString("Health: " + player.getHealth(), 470, 20);
+        g.drawString("Food left: " + remainingFood, 20, 40);
+
+        // Draw maze and food
         for (int row = 0; row < rows; row++) {
 
             for (int col = 0; col < cols; col++) {
@@ -227,12 +316,7 @@ public class GamePanel extends JPanel {
                 int x = startX + col * CELL_SIZE;
                 int y = startY + row * CELL_SIZE;
 
-                if (row == 1 && col == 1) {
-                    g.setColor(START_COLOR);
-                } else if (row == rows - 2
-                        && col == cols - 2) {
-                    g.setColor(EXIT_COLOR);
-                } else if (grid[row][col] == Maze.WALL) {
+                if (grid[row][col] == Maze.WALL) {
                     g.setColor(WALL_COLOR);
                 } else {
                     g.setColor(PATH_COLOR);
@@ -240,35 +324,82 @@ public class GamePanel extends JPanel {
 
                 g.fillRect(x, y, CELL_SIZE, CELL_SIZE);
 
-                g.setColor(Color.BLACK);
+                g.setColor(new Color(30, 30, 65));
                 g.drawRect(x, y, CELL_SIZE, CELL_SIZE);
+
+                // Draw food
+                Food food = foods[row][col];
+
+                if (food != null && !food.isCollected()) {
+
+                    g.setColor(FOOD_COLOR);
+
+                    g.fillOval(
+                            x + 8,
+                            y + 8,
+                            5,
+                            5
+                    );
+                }
             }
         }
 
+        // Draw exit
+        int exitX = startX + (cols - 2) * CELL_SIZE;
+        int exitY = startY + (rows - 2) * CELL_SIZE;
+
+        g.setColor(new Color(30, 150, 70));
+        g.drawRect(exitX + 2, exitY + 2,
+                CELL_SIZE - 4, CELL_SIZE - 4);
+
+        // Draw Pac-Man
         int px = startX + player.getX() * CELL_SIZE;
         int py = startY + player.getY() * CELL_SIZE;
 
         g.setColor(PLAYER_COLOR);
-        g.fillOval(px + 3, py + 3, CELL_SIZE - 6, CELL_SIZE - 6);
 
+        g.fillArc(
+                px + 2,
+                py + 2,
+                CELL_SIZE - 4,
+                CELL_SIZE - 4,
+                30,
+                300
+        );
+
+        // Draw ghost
         int ex = startX + enemy.getX() * CELL_SIZE;
         int ey = startY + enemy.getY() * CELL_SIZE;
 
         g.setColor(ENEMY_COLOR);
-        g.fillOval(ex + 3, ey + 3, CELL_SIZE - 6, CELL_SIZE - 6);
+        g.fillOval(ex + 2, ey + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+
+        // Ghost eyes
+        g.setColor(Color.WHITE);
+        g.fillOval(ex + 6, ey + 6, 5, 5);
+        g.fillOval(ex + 12, ey + 6, 5, 5);
+
+        g.setColor(Color.BLACK);
+        g.fillOval(ex + 8, ey + 8, 2, 2);
+        g.fillOval(ex + 14, ey + 8, 2, 2);
 
         g.setColor(Color.WHITE);
-        g.drawString("BLUE: PLAYER   RED: ENEMY", 200, 455);
-        g.drawString("Press R to Restart", 240, 475);
+        g.drawString("Collect all food and reach the green exit!",
+                145, 455);
+
+        g.drawString("WASD / Arrow Keys: Move     R: Restart",
+                145, 475);
 
         if (gameWon) {
-            g.setColor(START_COLOR);
-            g.drawString("YOU WIN! Congratulations!", 225, 45);
+            g.setColor(Color.GREEN);
+            g.drawString("YOU WIN! ALL FOOD COLLECTED!",
+                    195, 65);
         }
 
         if (gameOver) {
             g.setColor(Color.RED);
-            g.drawString("GAME OVER! Press R to retry.", 215, 45);
+            g.drawString("GAME OVER! Press R to retry.",
+                    195, 65);
         }
     }
 }

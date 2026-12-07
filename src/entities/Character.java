@@ -1,9 +1,11 @@
 
 package entities;
 
-public abstract class Character {
+import interfaces.Movable;
 
-    // Encapsulation: private attributes
+public abstract class Character implements Movable {
+
+    // Encapsulation
     private int health;
     private int x;
     private int y;
@@ -15,7 +17,7 @@ public abstract class Character {
         this.y = y;
     }
 
-    // Getter methods
+    // Getters
     public int getHealth() {
         return health;
     }
@@ -28,17 +30,18 @@ public abstract class Character {
         return y;
     }
 
-    // Setter method
+    // Setter
     public void setHealth(int health) {
-        this.health = health;
+        this.health = Math.max(0, health);
     }
 
-    // Movement method
+    // Implementing Movable interface
+    @Override
     public void move(int newX, int newY) {
         this.x = newX;
         this.y = newY;
     }
 
-    // Abstract method
+    // Abstraction
     public abstract void attack();
 }
