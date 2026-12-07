@@ -14,8 +14,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.event.ActionEvent;
-import java.util.ArrayList;
-import java.util.Random;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 
 public class GamePanel extends JPanel {
 
@@ -27,7 +27,6 @@ public class GamePanel extends JPanel {
     private int remainingFood;
 
     private Timer enemyTimer;
-    private Random random = new Random();
 
     private boolean gameWon;
     private boolean gameOver;
@@ -195,64 +194,68 @@ public class GamePanel extends JPanel {
         }
     }
 
-    
-private void moveEnemy() {
+    private void moveEnemy() {
 
-    if (gameWon || gameOver) {
-        return;
-    }
-
-    int[][] directions = {
-        {0, -1}, {0, 1}, {-1, 0}, {1, 0}
-    };
-
-    ArrayList<int[]> possibleMoves = new ArrayList<>();
-
-    for (int[] direction : directions) {
-
-        int x = enemy.getX() + direction[0];
-        int y = enemy.getY() + direction[1];
-
-        if (x >= 0 && x < maze.getCols()
-                && y >= 0 && y < maze.getRows()
-                && maze.getMaze()[y][x] == Maze.PATH) {
-
-            possibleMoves.add(new int[]{x, y});
+        if (gameWon || gameOver) {
+            return;
         }
-    }
 
-    if (!possibleMoves.isEmpty()) {
+        int rows = maze.getRows();
+        int cols = maze.getCols();
+        int[][] grid = maze.getMaze();
+        int[][] directions = {
+            {0, -1}, {0, 1}, {-1, 0}, {1, 0}
+        };
+        boolean[][] visited = new boolean[rows][cols];
+        int[][] firstStepX = new int[rows][cols];
+        int[][] firstStepY = new int[rows][cols];
 
-        int[] bestMove = possibleMoves.get(0);
+        for (int row = 0; row < rows; row++) {
+            Arrays.fill(firstStepX[row], -1);
+            Arrays.fill(firstStepY[row], -1);
+        }
 
-        int bestDistance = Integer.MAX_VALUE;
+        int enemyX = enemy.getX();
+        int enemyY = enemy.getY();
+        int playerX = player.getX();
+        int playerY = player.getY();
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
 
-        for (int[] move : possibleMoves) {
+        visited[enemyY][enemyX] = true;
+        queue.addLast(new int[]{enemyX, enemyY});
 
-            int distance =
-                    Math.abs(move[0] - player.getX())
-                    + Math.abs(move[1] - player.getY());
+        while (!queue.isEmpty()) {
+            int[] current = queue.removeFirst();
 
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestMove = move;
+            for (int[] direction : directions) {
+                int x = current[0] + direction[0];
+                int y = current[1] + direction[1];
+
+                if (x < 0 || x >= cols || y < 0 || y >= rows
+                        || grid[y][x] != Maze.PATH || visited[y][x]) {
+                    continue;
+                }
+
+                visited[y][x] = true;
+                if (current[0] == enemyX && current[1] == enemyY) {
+                    firstStepX[y][x] = x;
+                    firstStepY[y][x] = y;
+                } else {
+                    firstStepX[y][x] = firstStepX[current[1]][current[0]];
+                    firstStepY[y][x] = firstStepY[current[1]][current[0]];
+                }
+
+                if (x == playerX && y == playerY) {
+                    enemy.move(firstStepX[y][x], firstStepY[y][x]);
+                    checkCollision();
+                    repaint();
+                    return;
+                }
+
+                queue.addLast(new int[]{x, y});
             }
         }
-
-        // Occasionally choose a random move
-        if (random.nextInt(5) == 0) {
-
-            bestMove = possibleMoves.get(
-                    random.nextInt(possibleMoves.size())
-            );
-        }
-
-        enemy.move(bestMove[0], bestMove[1]);
-
-        checkCollision();
-        repaint();
     }
-}
 
 
     private void checkCollision() {
