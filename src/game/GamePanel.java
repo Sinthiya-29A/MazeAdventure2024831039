@@ -16,8 +16,12 @@ import java.awt.Graphics;
 import java.awt.event.ActionEvent;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Objects;
 
 public class GamePanel extends JPanel {
+
+    private final Runnable onGameOver;
+    private final Runnable onRestart;
 
     private Maze maze;
     private Player player;
@@ -49,7 +53,13 @@ public class GamePanel extends JPanel {
             new Color(255, 220, 160);
 
     public GamePanel() {
+        this(() -> { }, () -> { });
+    }
 
+    public GamePanel(Runnable onGameOver, Runnable onRestart) {
+
+        this.onGameOver = Objects.requireNonNull(onGameOver, "onGameOver");
+        this.onRestart = Objects.requireNonNull(onRestart, "onRestart");
         setPreferredSize(new Dimension(600, 500));
         setBackground(Color.BLACK);
         setFocusable(true);
@@ -273,11 +283,12 @@ public class GamePanel extends JPanel {
             if (player.getHealth() <= 0) {
                 gameOver = true;
                 enemyTimer.stop();
+                onGameOver.run();
             }
         }
     }
 
-    private void restartGame() {
+    public void restartGame() {
 
         enemyTimer.stop();
 
@@ -286,6 +297,7 @@ public class GamePanel extends JPanel {
         enemyTimer.start();
 
         repaint();
+        onRestart.run();
     }
 
     @Override
@@ -399,10 +411,5 @@ public class GamePanel extends JPanel {
                     195, 65);
         }
 
-        if (gameOver) {
-            g.setColor(Color.RED);
-            g.drawString("GAME OVER! Press R to retry.",
-                    195, 65);
-        }
     }
 }
